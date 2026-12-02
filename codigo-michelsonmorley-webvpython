@@ -1,10 +1,9 @@
 GlowScript 3.2 VPython
 
-# ==============================================================================
+
 # SIMULADOR DO EXPERIMENTO DE MICHELSON-MORLEY
 # LAYOUT: [3D AMPLIADO ESQUERDA] | [ANTEPARO CENTRO] | [CONTROLES DIREITA]
 #         [GRÁFICO 1 ESQUERDA]                       | [GRÁFICO 2 DIREITA]
-# ==============================================================================
 
 # 1. Cena Principal (Esquerda): Mesa Óptica 3D Ampliada
 scene = canvas(title="<b>1. Aparato 3D</b>", width=580, height=460, background=color.gray(0.15), align='left')
@@ -37,9 +36,9 @@ theta_deg = 0.0         # Ângulo de rotação do aparato (graus)
 animando = False        # Trava para evitar cliques duplos durante a animação
 aparato_ligado = False  # Inicia desligado
 
-# ==============================================================================
+
 # ELEMENTOS DA CENA 1 (MESA ÓPTICA 3D)
-# ==============================================================================
+
 scene.select()
 
 seta_eter = arrow(pos=vector(-6.5, 0, -4.5), axis=vector(3, 0, 0), shaftwidth=0.1, color=color.cyan)
@@ -95,9 +94,9 @@ labels_fixos = [
     (lbl_anteparo, vector(-4.5, -1.35, 0))
 ]
 
-# ==============================================================================
+
 # ELEMENTOS DA CENA 2 (ZOOM FRONTAL DO ANTEPARO)
-# ==============================================================================
+
 cena_zoom.select()
 
 moldura_zoom = box(pos=vector(0, 0, -0.05), size=vector(2.15, 2.15, 0.05), color=color.yellow)
@@ -124,9 +123,9 @@ mira_v = cylinder(pos=vector(0, -0.96, 0.02), axis=vector(0, 1.92, 0), radius=0.
 aviso_desligado = label(pos=vector(0, 0, 0.05), text="LASER DESLIGADO\nClique em 'Disparar'",
                         color=color.gray(0.7), box=False, height=11, visible=True)
 
-# ==============================================================================
+
 # COLUNA 3 (DIREITA DO ANTEPARO): BOTÕES, LEITURAS E SLIDERS
-# ==============================================================================
+
 cena_zoom.append_to_caption("<b>3. Controles do Experimento</b><br><br>")
 button(text="▶ Disparar Laser", bind=disparar_feixe)
 cena_zoom.append_to_caption("&nbsp;&nbsp;")
@@ -189,9 +188,8 @@ slider(min=400, max=700, value=650, step=5, length=195, bind=muda_lambda)
 # Quebra de linha com margem superior para separar os gráficos das telas acima
 cena_zoom.append_to_caption("<div style='clear:both; height:22px;'></div>")
 
-# ==============================================================================
 # LINHA INFERIOR: GRÁFICOS LADO A LADO
-# ==============================================================================
+
 grafico_eter = graph(title="<b>Gráfico 1: Deslocamento por Rotação (Hipótese do Éter)</b>",
                      xtitle="Posição no Anteparo (mm)",
                      ytitle="Intensidade Relativa",
@@ -211,9 +209,8 @@ grafico_dist = graph(title="<b>Gráfico 2: Diferença de Distância entre Espelh
 curva_ref_dist = gcurve(graph=grafico_dist, color=color.gray(0.6), width=1.5, label="Braços Iguais (ΔL = 0)")
 curva_mov_dist = gcurve(graph=grafico_dist, color=color.orange, width=2.5, label="Deslocado (ΔL)")
 
-# ==============================================================================
 # FUNÇÕES DE CÁLCULO E ATUALIZAÇÃO
-# ==============================================================================
+
 angulo_anterior = 0.0
 desloc1_visual_anterior = 0.0
 desloc2_visual_anterior = 0.0
@@ -334,9 +331,8 @@ def atualizar_simulacao():
         f"<b>ΔN (Éter):</b> {delta_N_eter:.3f} | <b>ΔN (Dist):</b> {delta_N_dist:.2f} franjas<br>"
     )
 
-# ==============================================================================
 # CONTROLE DE DISPARO E DESLIGAMENTO DO APARATO
-# ==============================================================================
+
 def desligar_aparato(b):
     global aparato_ligado
     if animando:
