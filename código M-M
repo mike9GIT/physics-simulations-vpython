@@ -1,0 +1,464 @@
+GlowScript 3.2 VPython
+
+# ==============================================================================
+# SIMULADOR DO EXPERIMENTO DE MICHELSON-MORLEY
+# LAYOUT: [3D AMPLIADO ESQUERDA] | [ANTEPARO CENTRO] | [CONTROLES DIREITA]
+#         [GRÁFICO 1 ESQUERDA]                       | [GRÁFICO 2 DIREITA]
+# ==============================================================================
+
+# 1. Cena Principal (Esquerda): Mesa Óptica 3D Ampliada
+scene = canvas(title="<b>1. Aparato 3D</b>", width=580, height=460, background=color.gray(0.15), align='left')
+scene.camera.pos = vector(0.6, 5.2, 8.6)
+scene.camera.axis = vector(-0.6, -5.2, -8.6)
+
+# Espaçador horizontal entre Tela 3D e Tela do Anteparo
+scene.append_to_caption("<div style='display:inline-block; width:16px; height:460px; float:left;'></div>")
+
+# 2. Cena Secundária (Centro): Zoom Frontal Exclusivo do Anteparo
+cena_zoom = canvas(title="<b>2. Anteparo (Zoom)</b>", width=270, height=460, background=color.gray(0.08), align='left')
+cena_zoom.camera.pos = vector(0, 0, 2.35)
+cena_zoom.camera.axis = vector(0, 0, -2.35)
+cena_zoom.userspin = False
+cena_zoom.userzoom = False
+
+# Espaçador horizontal entre Tela do Anteparo e Coluna de Controles
+cena_zoom.append_to_caption("<div style='display:inline-block; width:18px; height:460px; float:left;'></div>")
+
+# Parâmetros Físicos Iniciais
+L_base = 11.0           # Comprimento nominal dos braços (m)
+delta_L1_nm = 0.0       # Deslocamento micrométrico do Espelho 1 (nm)
+delta_L2_nm = 0.0       # Deslocamento micrométrico do Espelho 2 (nm)
+c = 3.0e8               # Velocidade da luz (m/s)
+v_eter = 3.0e4          # Velocidade do vento de éter (m/s) - padrão: 30 km/s
+lambd = 650e-9          # Comprimento de onda inicial (650 nm)
+theta_deg = 0.0         # Ângulo de rotação do aparato (graus)
+
+# Estados de funcionamento do laser
+animando = False        # Trava para evitar cliques duplos durante a animação
+aparato_ligado = False  # Inicia desligado
+
+# ==============================================================================
+# ELEMENTOS DA CENA 1 (MESA ÓPTICA 3D)
+# ==============================================================================
+scene.select()
+
+seta_eter = arrow(pos=vector(-6.5, 0, -4.5), axis=vector(3, 0, 0), shaftwidth=0.1, color=color.cyan)
+label_eter = label(pos=vector(-5.0, 0.6, -4.5), text="Vento de Éter (v)", color=color.cyan, box=False, height=12)
+
+laser = cylinder(pos=vector(0, 0, 4.5), axis=vector(0, 0, -0.8), radius=0.25, color=color.red)
+lbl_laser = label(pos=vector(0, -0.7, 4.5), text="Laser", color=color.red, box=False, height=12)
+
+divisor = box(pos=vector(0, 0, 0), size=vector(1.8, 1.2, 0.08), color=color.white, opacity=0.5)
+divisor.rotate(angle=pi/4, axis=vector(0, 1, 0))
+
+espelho1 = box(pos=vector(0, 0, -4.5), size=vector(1.8, 1.2, 0.15), color=color.white)
+lbl_esp1 = label(pos=vector(-1.7, 0.5, -4.5), text="Espelho 1 (L1)", color=color.white, box=False, height=12)
+
+espelho2 = box(pos=vector(4.5, 0, 0), size=vector(0.15, 1.2, 1.8), color=color.orange)
+lbl_esp2 = label(pos=vector(4.5, -0.9, 0), text="Espelho 2 (L2)", color=color.orange, box=False, height=12)
+
+anteparo = box(pos=vector(-4.5, 0, 0), size=vector(0.18, 2.1, 2.1), color=color.yellow)
+tela_escura = box(pos=vector(-4.40, 0, 0), size=vector(0.03, 1.85, 1.85), color=color.gray(0.06))
+lbl_anteparo = label(pos=vector(-4.5, -1.35, 0), text="Anteparo", color=color.yellow, box=False, height=12)
+
+aneis_interferencia = []
+num_aneis = 28
+raio_max = 0.88
+
+for idx in range(num_aneis):
+    r_atual = (idx + 0.5) * (raio_max / num_aneis)
+    anel = ring(pos=vector(-4.38, 0, 0),
+                axis=vector(1, 0, 0),
+                radius=r_atual,
+                thickness=(raio_max / num_aneis) * 0.52,
+                color=color.red,
+                emissive=True,
+                visible=False)
+    aneis_interferencia.append([anel, r_atual])
+
+feixe_in = cylinder(pos=vector(0, 0, 4.5), axis=vector(0, 0, -4.5), radius=0.03, color=color.red, opacity=0.45, visible=False)
+feixe_b1 = cylinder(pos=vector(0, 0, 0), axis=vector(0, 0, -4.5), radius=0.03, color=color.red, opacity=0.45, visible=False)
+feixe_b2 = cylinder(pos=vector(0, 0, 0), axis=vector(4.5, 0, 0), radius=0.03, color=color.red, opacity=0.45, visible=False)
+feixe_out = cylinder(pos=vector(0, 0, 0), axis=vector(-4.4, 0, 0), radius=0.03, color=color.red, opacity=0.45, visible=False)
+
+pulso_in = sphere(pos=vector(0, 0, 4.5), radius=0.14, color=color.red, emissive=True, visible=False)
+pulso_b1 = sphere(pos=vector(0, 0, 0), radius=0.12, color=color.red, emissive=True, visible=False)
+pulso_b2 = sphere(pos=vector(0, 0, 0), radius=0.12, color=color.red, emissive=True, visible=False)
+pulso_out = sphere(pos=vector(0, 0, 0), radius=0.15, color=color.red, emissive=True, visible=False)
+
+objetos_mesa = [laser, divisor, espelho1, espelho2, anteparo, tela_escura, feixe_in, feixe_b1, feixe_b2, feixe_out]
+for item in aneis_interferencia:
+    objetos_mesa.append(item[0])
+
+labels_fixos = [
+    (lbl_laser, vector(0, -0.7, 4.5)),
+    (lbl_anteparo, vector(-4.5, -1.35, 0))
+]
+
+# ==============================================================================
+# ELEMENTOS DA CENA 2 (ZOOM FRONTAL DO ANTEPARO)
+# ==============================================================================
+cena_zoom.select()
+
+moldura_zoom = box(pos=vector(0, 0, -0.05), size=vector(2.15, 2.15, 0.05), color=color.yellow)
+fundo_zoom = box(pos=vector(0, 0, -0.02), size=vector(1.92, 1.92, 0.02), color=color.gray(0.05))
+
+aneis_zoom = []
+num_aneis_zoom = 45
+raio_max_zoom = 0.92
+
+for idx in range(num_aneis_zoom):
+    r_z = (idx + 0.5) * (raio_max_zoom / num_aneis_zoom)
+    anel_z = ring(pos=vector(0, 0, 0.0),
+                  axis=vector(0, 0, 1),
+                  radius=r_z,
+                  thickness=(raio_max_zoom / num_aneis_zoom) * 0.55,
+                  color=color.red,
+                  emissive=True,
+                  visible=False)
+    aneis_zoom.append([anel_z, r_z])
+
+mira_h = cylinder(pos=vector(-0.96, 0, 0.02), axis=vector(1.92, 0, 0), radius=0.004, color=color.white, opacity=0.35)
+mira_v = cylinder(pos=vector(0, -0.96, 0.02), axis=vector(0, 1.92, 0), radius=0.004, color=color.white, opacity=0.35)
+
+aviso_desligado = label(pos=vector(0, 0, 0.05), text="LASER DESLIGADO\nClique em 'Disparar'",
+                        color=color.gray(0.7), box=False, height=11, visible=True)
+
+# ==============================================================================
+# COLUNA 3 (DIREITA DO ANTEPARO): BOTÕES, LEITURAS E SLIDERS
+# ==============================================================================
+cena_zoom.append_to_caption("<b>3. Controles do Experimento</b><br><br>")
+button(text="▶ Disparar Laser", bind=disparar_feixe)
+cena_zoom.append_to_caption("&nbsp;&nbsp;")
+button(text="⏹ Desligar", bind=desligar_aparato)
+cena_zoom.append_to_caption("<br><br>")
+
+texto_info = wtext(text="")
+cena_zoom.append_to_caption("<br>")
+
+def muda_angulo(s):
+    global theta_deg
+    theta_deg = s.value
+    atualizar_simulacao()
+
+cena_zoom.append_to_caption("<b>Rotação (θ):</b> 0° a 90°<br>")
+slider(min=0, max=90, value=0, step=1, length=195, bind=muda_angulo)
+cena_zoom.append_to_caption("<br><br>")
+
+def muda_distancia1(s):
+    global delta_L1_nm
+    delta_L1_nm = s.value
+    atualizar_simulacao()
+
+cena_zoom.append_to_caption("<b>Espelho 1 (ΔL1):</b> 0 a 1100 nm<br>")
+slider(min=0, max=1100, value=0, step=5, length=195, bind=muda_distancia1)
+cena_zoom.append_to_caption("<br><br>")
+
+def muda_distancia2(s):
+    global delta_L2_nm
+    delta_L2_nm = s.value
+    atualizar_simulacao()
+
+cena_zoom.append_to_caption("<b>Espelho 2 (ΔL2):</b> 0 a 1100 nm<br>")
+slider(min=0, max=1100, value=0, step=5, length=195, bind=muda_distancia2)
+cena_zoom.append_to_caption("<br><br>")
+
+def muda_eter(s):
+    global v_eter
+    v_eter = s.value * 1000.0
+    atualizar_simulacao()
+
+cena_zoom.append_to_caption("<b>Vento de Éter (v):</b> 0 a 100 km/s<br>")
+slider(min=0, max=100, value=30, step=1, length=195, bind=muda_eter)
+cena_zoom.append_to_caption("<br><br>")
+
+def muda_lambda(s):
+    global lambd
+    lambd = s.value * 1e-9
+    cor_laser = cor_atual_laser()
+    laser.color = cor_laser
+    feixe_in.color = cor_laser
+    feixe_b1.color = cor_laser
+    feixe_b2.color = cor_laser
+    feixe_out.color = cor_laser
+    atualizar_simulacao()
+
+cena_zoom.append_to_caption("<b>Comp. de Onda (λ):</b> 400 a 700 nm<br>")
+slider(min=400, max=700, value=650, step=5, length=195, bind=muda_lambda)
+
+# Quebra de linha com margem superior para separar os gráficos das telas acima
+cena_zoom.append_to_caption("<div style='clear:both; height:22px;'></div>")
+
+# ==============================================================================
+# LINHA INFERIOR: GRÁFICOS LADO A LADO
+# ==============================================================================
+grafico_eter = graph(title="<b>Gráfico 1: Deslocamento por Rotação (Hipótese do Éter)</b>",
+                     xtitle="Posição no Anteparo (mm)",
+                     ytitle="Intensidade Relativa",
+                     width=540, height=240, xmin=-5, xmax=5, ymin=0, ymax=4.2, align='left')
+
+curva_ref_eter = gcurve(graph=grafico_eter, color=color.yellow, width=1.5, label="Ref. (θ = 0°)")
+curva_rot_eter = gcurve(graph=grafico_eter, color=color.blue, width=2.5, label="Rotacionado (θ)")
+
+# Espaçador horizontal entre os dois gráficos
+cena_zoom.append_to_caption("<div style='display:inline-block; width:20px; height:240px; float:left;'></div>")
+
+grafico_dist = graph(title="<b>Gráfico 2: Diferença de Distância entre Espelhos (ΔL = ΔL2 - ΔL1)</b>",
+                     xtitle="Posição no Anteparo (mm)",
+                     ytitle="Intensidade Relativa",
+                     width=540, height=240, xmin=-5, xmax=5, ymin=0, ymax=4.2, align='left')
+
+curva_ref_dist = gcurve(graph=grafico_dist, color=color.gray(0.6), width=1.5, label="Braços Iguais (ΔL = 0)")
+curva_mov_dist = gcurve(graph=grafico_dist, color=color.orange, width=2.5, label="Deslocado (ΔL)")
+
+# ==============================================================================
+# FUNÇÕES DE CÁLCULO E ATUALIZAÇÃO
+# ==============================================================================
+angulo_anterior = 0.0
+desloc1_visual_anterior = 0.0
+desloc2_visual_anterior = 0.0
+
+def cor_atual_laser():
+    if lambd < 500e-9:
+        return vector(0.15, 0.45, 1.0)
+    elif lambd < 580e-9:
+        return vector(0.1, 0.95, 0.2)
+    else:
+        return vector(1.0, 0.12, 0.08)
+
+def atualizar_aneis_anteparo(defasagem_total):
+    cor_base = cor_atual_laser()
+    k_radial_3d = 38.0 * (550e-9 / lambd)
+    k_radial_zoom = 35.0 * (550e-9 / lambd)
+    fase_centro = pi + defasagem_total
+    
+    for item in aneis_interferencia:
+        anel_obj = item[0]
+        r = item[1]
+        anel_obj.visible = aparato_ligado
+        intensidade = (cos(k_radial_3d * (r**2) + fase_centro / 2.0))**2
+        anel_obj.color = cor_base * intensidade
+
+    aviso_desligado.visible = not aparato_ligado
+    for item_z in aneis_zoom:
+        anel_z = item_z[0]
+        rz = item_z[1]
+        anel_z.visible = aparato_ligado
+        intensidade_z = (cos(k_radial_zoom * (rz**2) + fase_centro / 2.0))**2
+        anel_z.color = cor_base * intensidade_z
+
+def atualizar_simulacao():
+    global angulo_anterior, desloc1_visual_anterior, desloc2_visual_anterior
+    
+    theta_rad = radians(theta_deg)
+    
+    # 1. Atualizar posição física do Espelho 1 e Espelho 2
+    desloc1_visual = (delta_L1_nm / 550.0) * 0.6
+    delta_vis1 = desloc1_visual - desloc1_visual_anterior
+    dir_braco1 = rotate(vector(0, 0, -1), angle=angulo_anterior, axis=vector(0, 1, 0))
+    espelho1.pos += dir_braco1 * delta_vis1
+    feixe_b1.axis = espelho1.pos
+    desloc1_visual_anterior = desloc1_visual
+
+    desloc2_visual = (delta_L2_nm / 550.0) * 0.6
+    delta_vis2 = desloc2_visual - desloc2_visual_anterior
+    dir_braco2 = rotate(vector(1, 0, 0), angle=angulo_anterior, axis=vector(0, 1, 0))
+    espelho2.pos += dir_braco2 * delta_vis2
+    feixe_b2.axis = espelho2.pos
+    desloc2_visual_anterior = desloc2_visual
+
+    # 2. Rotacionar elementos 3D
+    delta_angulo = theta_rad - angulo_anterior
+    for obj in objetos_mesa:
+        obj.rotate(angle=delta_angulo, axis=vector(0, 1, 0), origin=vector(0, 0, 0))
+        
+    for lbl, pos_orig in labels_fixos:
+        lbl.pos = rotate(pos_orig, angle=theta_rad, axis=vector(0, 1, 0))
+        
+    pos_lbl1_base = vector(-1.7, 0.5, -4.5 - desloc1_visual)
+    lbl_esp1.pos = rotate(pos_lbl1_base, angle=theta_rad, axis=vector(0, 1, 0))
+    
+    pos_lbl2_base = vector(4.5 + desloc2_visual, -0.9, 0)
+    lbl_esp2.pos = rotate(pos_lbl2_base, angle=theta_rad, axis=vector(0, 1, 0))
+    
+    angulo_anterior = theta_rad
+
+    # 3. Cálculos Físicos
+    L1_total = L_base + (delta_L1_nm * 1e-9)
+    L2_total = L_base + (delta_L2_nm * 1e-9)
+    L_medio = (L1_total + L2_total) / 2.0
+    
+    delta_t_0 = (L_medio * (v_eter**2)) / (c**3)
+    delta_t_theta = delta_t_0 * cos(2 * theta_rad)
+    delta_N_eter = (c * (delta_t_0 - delta_t_theta)) / lambd
+    defasagem_eter = 2 * pi * delta_N_eter
+
+    delta_L_liquido_nm = delta_L2_nm - delta_L1_nm
+    diferenca_caminho = 2.0 * (delta_L_liquido_nm * 1e-9)
+    delta_N_dist = diferenca_caminho / lambd
+    defasagem_dist = 2 * pi * delta_N_dist
+
+    atualizar_aneis_anteparo(defasagem_eter + defasagem_dist)
+
+    # 4. Atualizar curvas nos dois gráficos
+    dados_ref_eter = []
+    dados_rot_eter = []
+    dados_ref_dist = []
+    dados_mov_dist = []
+    
+    k_espacial = 2 * pi / (lambd * 1e6)
+    
+    x = -5.0
+    while x <= 5.0:
+        I_ref = 4.0 * (cos(k_espacial * x / 2.0))**2
+        I_rot = 4.0 * (cos((k_espacial * x + defasagem_eter) / 2.0))**2
+        dados_ref_eter.append([x, I_ref])
+        dados_rot_eter.append([x, I_rot])
+        
+        I_dist = 4.0 * (cos((k_espacial * x + defasagem_dist) / 2.0))**2
+        dados_ref_dist.append([x, I_ref])
+        dados_mov_dist.append([x, I_dist])
+        
+        x += 0.02
+
+    curva_ref_eter.data = dados_ref_eter
+    curva_rot_eter.data = dados_rot_eter
+    curva_ref_dist.data = dados_ref_dist
+    curva_mov_dist.data = dados_mov_dist
+    
+    # 5. Atualizar painel de leitura compacto
+    estado_txt = "<span style='color:green;'><b>LIGADO</b></span>" if aparato_ligado else "<span style='color:red;'><b>DESLIGADO</b></span>"
+    texto_info.text = (
+        f"<b>Status:</b> {estado_txt} | <b>θ:</b> {theta_deg:.0f}° | <b>v:</b> {v_eter/1000:.0f} km/s<br>" +
+        f"<b>ΔL1:</b> {delta_L1_nm:.0f} nm | <b>ΔL2:</b> {delta_L2_nm:.0f} nm | <b>λ:</b> {lambd*1e9:.0f} nm<br>" +
+        f"<b>ΔN (Éter):</b> {delta_N_eter:.3f} | <b>ΔN (Dist):</b> {delta_N_dist:.2f} franjas<br>"
+    )
+
+# ==============================================================================
+# CONTROLE DE DISPARO E DESLIGAMENTO DO APARATO
+# ==============================================================================
+def desligar_aparato(b):
+    global aparato_ligado
+    if animando:
+        return
+    aparato_ligado = False
+    feixe_in.visible = False
+    feixe_b1.visible = False
+    feixe_b2.visible = False
+    feixe_out.visible = False
+    pulso_in.visible = False
+    pulso_b1.visible = False
+    pulso_b2.visible = False
+    pulso_out.visible = False
+    atualizar_simulacao()
+
+def disparar_feixe(b):
+    global animando, aparato_ligado
+    if animando:
+        return
+    animando = True
+    
+    aparato_ligado = False
+    feixe_in.visible = False
+    feixe_b1.visible = False
+    feixe_b2.visible = False
+    feixe_out.visible = False
+    atualizar_simulacao()
+    
+    cor_pulso = cor_atual_laser()
+    
+    pos_laser = vector(laser.pos)
+    pos_centro = vector(0, 0, 0)
+    pos_esp1 = vector(espelho1.pos)
+    pos_esp2 = vector(espelho2.pos)
+    pos_tela = vector(tela_escura.pos)
+    
+    # Etapa 1: Laser -> Divisor de feixes
+    pulso_in.color = cor_pulso
+    pulso_in.pos = pos_laser
+    pulso_in.visible = True
+    
+    feixe_in.color = cor_pulso
+    feixe_in.pos = pos_laser
+    feixe_in.axis = vector(0, 0, 0)
+    feixe_in.visible = True
+    
+    passos = 45
+    for i in range(1, passos + 1):
+        rate(60)
+        f = i / passos
+        pos_atual = pos_laser + f * (pos_centro - pos_laser)
+        pulso_in.pos = pos_atual
+        feixe_in.axis = pos_atual - pos_laser
+    pulso_in.visible = False
+    
+    # Etapa 2: Divisor -> Espelho 1 e Espelho 2
+    pulso_b1.color = cor_pulso
+    pulso_b2.color = cor_pulso
+    pulso_b1.pos = pos_centro
+    pulso_b2.pos = pos_centro
+    pulso_b1.visible = True
+    pulso_b2.visible = True
+    
+    feixe_b1.color = cor_pulso
+    feixe_b2.color = cor_pulso
+    feixe_b1.pos = pos_centro
+    feixe_b2.pos = pos_centro
+    feixe_b1.axis = vector(0, 0, 0)
+    feixe_b2.axis = vector(0, 0, 0)
+    feixe_b1.visible = True
+    feixe_b2.visible = True
+    
+    dist1 = mag(pos_esp1 - pos_centro)
+    dist2 = mag(pos_esp2 - pos_centro)
+    passos1 = int(50 * (dist1 / 4.5))
+    passos2 = int(50 * (dist2 / 4.5))
+    passos_ida = max(passos1, passos2)
+    
+    for i in range(1, passos_ida + 1):
+        rate(60)
+        f1 = min(1.0, i / passos1)
+        f2 = min(1.0, i / passos2)
+        p1 = pos_centro + f1 * (pos_esp1 - pos_centro)
+        p2 = pos_centro + f2 * (pos_esp2 - pos_centro)
+        pulso_b1.pos = p1
+        pulso_b2.pos = p2
+        feixe_b1.axis = p1 - pos_centro
+        feixe_b2.axis = p2 - pos_centro
+        
+    # Etapa 3: Reflexão nos dois espelhos -> Retorno até o Divisor
+    for i in range(1, passos_ida + 1):
+        rate(60)
+        f1 = min(1.0, i / passos1)
+        f2 = min(1.0, i / passos2)
+        pulso_b1.pos = pos_esp1 + f1 * (pos_centro - pos_esp1)
+        pulso_b2.pos = pos_esp2 + f2 * (pos_centro - pos_esp2)
+        
+    pulso_b1.visible = False
+    pulso_b2.visible = False
+    
+    # Etapa 4: Divisor -> Anteparo
+    pulso_out.color = cor_pulso
+    pulso_out.pos = pos_centro
+    pulso_out.visible = True
+    
+    feixe_out.color = cor_pulso
+    feixe_out.pos = pos_centro
+    feixe_out.axis = vector(0, 0, 0)
+    feixe_out.visible = True
+    
+    for i in range(1, passos + 1):
+        rate(60)
+        f = i / passos
+        p_out = pos_centro + f * (pos_tela - pos_centro)
+        pulso_out.pos = p_out
+        feixe_out.axis = p_out - pos_centro
+        
+    pulso_out.visible = False
+    
+    aparato_ligado = True
+    atualizar_simulacao()
+    animando = False
+
+# Executa a primeira renderização
+atualizar_simulacao()
